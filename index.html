@@ -135,7 +135,29 @@
     .size-choice button[aria-pressed="true"] { background: var(--forest); color: white; border-color: var(--forest); }
     .dialog-actions .primary { width: 100%; }
     .helper { color: var(--muted); font-size: 10px; margin-top: 11px; line-height: 1.5; }
-    .bag-item { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 17px 0; margin: 18px 0; font-size: 12px; }
+    .cart-line { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 13px 0; font-size: 12px; }
+    .cart-line:last-child { border-bottom: 1px solid var(--line); }
+    .quantity-control { display: inline-flex; align-items: center; gap: 9px; }
+    .quantity-control button { border: 1px solid var(--line); background: transparent; border-radius: 6px; width: 29px; height: 29px; font-weight: 800; }
+    .cart-totals { margin: 14px 0 17px; font-size: 12px; }
+    .cart-total-row { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0; }
+    .cart-total-row.discount { color: var(--forest); font-weight: 750; }
+    .cart-total-row.total { border-top: 1px solid var(--line); padding-top: 11px; font-size: 14px; font-weight: 900; }
+    .checkout-form { border-top: 1px solid var(--line); padding-top: 16px; }
+    .checkout-form h3 { margin: 0 0 11px; font-size: 14px; }
+    .form-field { display: grid; gap: 5px; margin: 10px 0; font-size: 10px; font-weight: 750; }
+    .form-field input, .form-field select, .form-field textarea {
+      width: 100%; min-height: 42px; padding: 10px; border: 1px solid #c9cec5; border-radius: 8px;
+      background: var(--white); color: var(--ink); font: inherit; font-size: 12px;
+    }
+    .form-field textarea { min-height: 72px; resize: vertical; }
+    .checkout-form .primary { width: 100%; }
+    .checkout-error { min-height: 16px; color: #a52e24; font-size: 11px; line-height: 1.45; }
+    .checkout-error:empty { display: none; }
+    .text-button { border: 0; padding: 8px 0 0; background: transparent; color: #6c312b; font-size: 10px; text-decoration: underline; }
+    .payment-state { padding: 16px 0; font-size: 12px; line-height: 1.55; }
+    .payment-state strong { display: block; color: var(--forest); font-size: 18px; margin-bottom: 5px; }
+    button:disabled { cursor: not-allowed; opacity: .6; }
     .toast { position: fixed; z-index: 20; left: 50%; bottom: 25px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--forest-deep); color: white; padding: 12px 17px; border-radius: 9px; font-size: 12px; transition: .2s ease; }
     .toast.show { transform: translate(-50%, 0); opacity: 1; }
     @media (max-width: 760px) {
@@ -176,6 +198,8 @@
       .mobile-buy .price-stack strong { display: block; font-size: 14px; }
       .mobile-buy .price-stack span { display: block; color: var(--muted); font-size: 9px; margin-top: 2px; }
       .mobile-buy .primary { min-height: 43px; flex: 1; }
+      .cart-line { grid-template-columns: 1fr auto; }
+      .quantity-control { grid-column: 2; grid-row: 1 / span 2; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
@@ -303,60 +327,45 @@
   <dialog id="bagDialog" aria-labelledby="bagTitle">
     <div class="dialog-inner">
       <div class="dialog-head"><div><div class="eyebrow">TYT / Drop 01</div><h2 id="bagTitle">Your bag</h2></div><button class="close" type="button" data-close aria-label="Close">×</button></div>
-      <div id="bagContents"><p class="helper">Your bag is waiting for its first moment.</p></div>
-      <button class="primary" id="continueShopping" type="button" style="width:100%">KEEP EXPLORING</button>
-      <p class="helper">Demo storefront — connect checkout and delivery details before launch.</p>
+      <div id="bagContents"></div>
+      <div id="cartTotals" class="cart-totals"></div>
+      <button class="primary" id="checkoutStart" type="button" style="width:100%" disabled>SECURE CHECKOUT</button>
+      <form class="checkout-form" id="checkoutForm" hidden>
+        <h3>Delivery details</h3>
+        <label class="form-field">Full name
+          <input name="name" autocomplete="name" required minlength="2" maxlength="80">
+        </label>
+        <label class="form-field">Email
+          <input name="email" type="email" autocomplete="email" required maxlength="254">
+        </label>
+        <label class="form-field">Mobile number
+          <input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="24">
+        </label>
+        <label class="form-field">Delivery
+          <select name="deliveryMethod" id="deliveryMethod" required>
+            <option value="">Choose delivery</option>
+            <option value="pudo">PUDO locker — R65</option>
+            <option value="courier">Courier Guy door delivery — R99</option>
+          </select>
+        </label>
+        <label class="form-field"><span id="destinationLabel">Delivery destination</span>
+          <textarea name="destination" id="destination" required minlength="4" maxlength="300" autocomplete="street-address" placeholder="Choose a delivery option first"></textarea>
+        </label>
+        <p class="helper">Your delivery details are sent to Yoco with the payment request to process and fulfill your order.</p>
+        <p class="checkout-error" id="checkoutError" role="alert"></p>
+        <button class="primary" id="payButton" type="submit">CONTINUE TO YOCO</button>
+        <button class="text-button" id="backToBag" type="button">Back to bag</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="paymentResultDialog" aria-labelledby="paymentResultTitle">
+    <div class="dialog-inner">
+      <div class="dialog-head"><div><div class="eyebrow">TYT / Order status</div><h2 id="paymentResultTitle">Payment status</h2></div><button class="close" type="button" data-close aria-label="Close">×</button></div>
+      <div class="payment-state" id="paymentResultMessage" role="status">Checking your payment with Yoco…</div>
+      <button class="primary" type="button" data-close style="width:100%">CONTINUE SHOPPING</button>
     </div>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script>
-    (() => {
-      const sizeDialog = document.querySelector("#sizeDialog");
-      const bagDialog = document.querySelector("#bagDialog");
-      const count = document.querySelector("#bagCount");
-      const addButton = document.querySelector("#addToBag");
-      const bagContents = document.querySelector("#bagContents");
-      const toast = document.querySelector("#toast");
-      const regularPrice = 850;
-      const discountRate = 0.25;
-      const salePrice = regularPrice * (1 - discountRate);
-      const formatRand = (amount) => `R${amount.toFixed(2)}`;
-      let selectedSize = "";
-
-      document.querySelector("#year").textContent = new Date().getFullYear();
-      document.querySelectorAll("[data-open-size]").forEach((button) => {
-        button.addEventListener("click", () => sizeDialog.showModal());
-      });
-      document.querySelectorAll("[data-close]").forEach((button) => {
-        button.addEventListener("click", () => button.closest("dialog").close());
-      });
-      document.querySelectorAll("[data-size]").forEach((button) => {
-        button.addEventListener("click", () => {
-          selectedSize = button.dataset.size;
-          document.querySelectorAll("[data-size]").forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
-          addButton.disabled = false;
-          addButton.style.opacity = "1";
-        });
-      });
-      addButton.addEventListener("click", () => {
-        if (!selectedSize) return;
-        count.textContent = "1";
-        bagContents.innerHTML = `<div class="bag-item"><span><strong>Founder’s Two-Piece Set</strong><br><span class="helper">Forest Green · Size ${selectedSize}</span></span><strong>${formatRand(regularPrice)}</strong></div><p style="display:flex;justify-content:space-between;font-size:12px"><span>25% two-piece offer</span><strong>−${formatRand(regularPrice * discountRate)}</strong></p><p style="display:flex;justify-content:space-between;font-size:13px;font-weight:800"><span>Total</span><span>${formatRand(salePrice)}</span></p>`;
-        sizeDialog.close();
-        bagDialog.showModal();
-        toast.textContent = `Size ${selectedSize} added — 25% offer applied`;
-        toast.classList.add("show");
-        window.setTimeout(() => toast.classList.remove("show"), 2200);
-      });
-      document.querySelector("#openBag").addEventListener("click", () => bagDialog.showModal());
-      document.querySelector("#continueShopping").addEventListener("click", () => bagDialog.close());
-      document.querySelector("#guideLink").addEventListener("click", () => sizeDialog.close());
-      [sizeDialog, bagDialog].forEach((dialog) => {
-        dialog.addEventListener("click", (event) => {
-          if (event.target === dialog) dialog.close();
-        });
-      });
-    })();
-  </script>
+  <script type="module" src="/src/storefront.mjs"></script>
 </body>
 </html>
