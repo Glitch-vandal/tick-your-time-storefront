@@ -11,4 +11,4 @@ The two-piece set includes one tee and one pair of shorts. The displayed referen
 ## Files
 
 - `index.html` — responsive storefront, size picker, and demo bag interaction.
-- `assets/` — supplied TYT mark and Founder’s Set reference image.
+- `assets/` — supplied TYT mark and a cropped forest-green Founder’s Set product image.
